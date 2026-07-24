@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ptolichus</title>
+  <meta name="description" content="Two steps ahead.">
+  <meta name="theme-color" content="#08080a">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="ptolichus">
+  <meta property="og:title" content="ptolichus">
+  <meta property="og:description" content="Two steps ahead.">
+  <meta property="og:url" content="https://ptolichus.com/">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:site" content="@ptolichus">
+
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2308080a'/%3E%3Ctext x='16' y='24' font-family='Georgia,serif' font-size='22' fill='%23e6e4e0' text-anchor='middle'%3E%CE%94%3C/text%3E%3C/svg%3E">
+
+  <style>
+    :root {
+      --bg:     #08080a;
+      --ink:    #e6e4e0;
+      --muted:  #6f6d69;
+      --whisper:#57555e;  /* quiet but still legible */
+      --dim:    #35343a;  /* hairlines only, never text */
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html, body { height: 100%; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: ui-sans-serif, -apple-system, "Helvetica Neue", Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100svh;
+      padding: 2rem 1.5rem;
+      text-align: center;
+      overflow-x: hidden;
+    }
+
+    /* A faint pool of light behind the mark. */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(58vmin 58vmin at 50% 42%, #16161c 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    main {
+      position: relative;
+      z-index: 1;
+      animation: rise 1.6s cubic-bezier(.2,.7,.3,1) both;
+    }
+
+    .mark {
+      font-family: Georgia, "Times New Roman", serif;
+      font-weight: 400;
+      font-size: clamp(5.5rem, 22vmin, 11rem);
+      line-height: 1;
+      margin: 0;
+      letter-spacing: 0.02em;
+      animation: breathe 7s ease-in-out infinite;
+    }
+
+    .rule {
+      width: 3rem;
+      height: 1px;
+      background: var(--dim);
+      margin: 2.25rem auto 1.75rem;
+    }
+
+    .tagline {
+      margin: 0;
+      font-size: clamp(0.72rem, 2.4vw, 0.82rem);
+      text-transform: uppercase;
+      letter-spacing: 0.42em;
+      /* letter-spacing pads the right edge; nudge back to true center */
+      text-indent: 0.42em;
+      color: var(--muted);
+    }
+
+    nav {
+      margin-top: 3.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 1.1rem;
+    }
+
+    nav a {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 0.78rem;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      text-indent: 0.22em;
+      padding: 0.4rem 0.1rem;
+      border-bottom: 1px solid transparent;
+      transition: color .45s ease, border-color .45s ease;
+    }
+
+    nav a:hover,
+    nav a:focus-visible {
+      color: var(--ink);
+      border-bottom-color: var(--dim);
+    }
+
+    nav a:focus-visible { outline: none; }
+
+    .sep {
+      color: var(--whisper);
+      font-size: 0.6rem;
+      user-select: none;
+    }
+
+    footer {
+      position: fixed;
+      z-index: 1;
+      bottom: 1.75rem;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(34rem, calc(100% - 3rem));
+      font-size: 0.7rem;
+      line-height: 1.7;
+      font-style: italic;
+      color: var(--whisper);
+      animation: rise 1.6s cubic-bezier(.2,.7,.3,1) .5s both;
+    }
+
+    footer p {
+      margin: 0;
+      white-space: pre-line;   /* musings carry their own line breaks */
+      transition: opacity 1.2s ease;
+    }
+
+    @keyframes rise {
+      from { opacity: 0; transform: translateY(0.9rem); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes breathe {
+      0%, 100% { opacity: 1;    }
+      50%      { opacity: 0.62; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      main, footer, .mark { animation: none; }
+    }
+
+    /* Short viewports: unpin the footer so it can't collide with the mark. */
+    @media (max-height: 34rem) {
+      footer { position: static; transform: none; margin-top: 3rem; width: auto; }
+      body { justify-content: flex-start; padding-top: 3rem; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1 class="mark">&#916;</h1>
+    <div class="rule"></div>
+    <p class="tagline">Two steps ahead</p>
+
+    <nav>
+      <a href="/musings/">Musings</a>
+      <span class="sep">&middot;</span>
+      <a href="https://www.youtube.com/channel/UCRIpL4CBBHoIC3rx13G2chw" target="_blank" rel="noopener">YouTube</a>
+      <span class="sep">&middot;</span>
+      <a href="https://x.com/ptolichus" target="_blank" rel="noopener">X</a>
+    </nav>
+  </main>
+
+  <!-- Static first line so the page reads with JS off; the script swaps in a random one. -->
+  <footer><p id="musing">Your identity is your reality.</p></footer>
+
+  <script>
+    (function () {
+      var el = document.getElementById('musing');
+      if (!el) return;
+
+      var still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      fetch('/musings.json')
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (data) {
+          if (!data || !data.musings) return;
+
+          // The footer is a whisper, not a paragraph — only short lines belong here.
+          var pool = data.musings
+            .map(function (m) { return m.text; })
+            .filter(function (t) { return t.length <= 120; });
+          if (!pool.length) return;
+
+          var i = Math.floor(Math.random() * pool.length);
+          el.textContent = pool[i];
+          if (still || pool.length < 2) return;
+
+          setInterval(function () {
+            el.style.opacity = '0';
+            setTimeout(function () {
+              i = (i + 1) % pool.length;
+              el.textContent = pool[i];
+              el.style.opacity = '1';
+            }, 1200);
+          }, 14000);
+        })
+        .catch(function () { /* keep the static line */ });
+    })();
+  </script>
+</body>
+</html>
