@@ -27,7 +27,7 @@ landing page and the private tools go to a subdomain instead.
 
 | File | Purpose |
 |---|---|
-| `index.html` | Δ splash. Static musing in the markup, JS swaps in a random one and cycles every 14s |
+| `index.html` | The lake (see below). Δ splash + reflection + rotating musing |
 | `musings/index.html` | Generated. Full collection, content baked in |
 | `musings.json` | Single source of truth — 22 own-voice musings, 3 attributed borrowings |
 | `scripts/build-musings.js` | Regenerates the musings page. Zero deps |
@@ -71,3 +71,47 @@ publish next to the writing.
 - No `og:image`, so shared links render a bare card. Wants a 1200×630 Δ if it matters.
 - `/musings` is generated — edits belong in `musings.json`, not the HTML, or they'll be
   overwritten on the next build.
+
+
+## The lake (2026-07-24)
+
+Concept art-directed by Fable, built and tuned here. The page is black water:
+everything above the hairline rule is fixed and real, and below it hangs the mark's
+reflection as ∇. **One rule governs it — the world above the line never moves, only
+its image does.** Δ inverted is ∇: delta is change, nabla is the gradient. That rule
+is the concept; if the above-world is ever allowed to move (parallax, cursor tilt),
+it demotes to a nice effect.
+
+- **STILL** — pure-CSS mirror, zero JS. Also exactly what `prefers-reduced-motion`
+  and no-JS visitors get. Not a fallback; the composed still is the point.
+- **WAKE** — 1D damped-wave heightfield (~320 columns) displacing vertical slices of
+  a pre-rendered mirror. Two incommensurate swells (9s / 13s) so it never visibly
+  loops; a cursor wake that only works below the waterline; and a crossing every
+  45–70s (first seeded at 8s so phones get one guaranteed sighting).
+
+### Tuning constants that matter
+
+The reflection lives in a narrow opacity window — below ~0.10 it vanishes on cheap
+LCDs, above ~0.20 it reads as a car-ad novelty. It sits at **0.15**, and the CSS
+mirror and canvas must carry the *same* value or the crossfade pops.
+
+### Bugs found in build, and their causes
+
+1. **Reflection rendered at 2× intended alpha** (measured 0.310 vs 0.17). The 1px
+   anti-seam overlap made adjacent slices composite over each other:
+   0.17 + 0.17·0.83 = 0.31. Fix: build the rippled surface opaque in an offscreen
+   buffer, composite **once** at the target alpha. Now measures 0.149.
+2. **Specular glitter landed on empty black** — light glinting off nothing, reading
+   as dust. Fix: per-column reflectivity sampled from the source at build time; a
+   column with nothing in it cannot glint.
+3. **A background tab painted nothing** — rAF never fires while hidden, so the canvas
+   stayed blank. Fix: draw one frame synchronously in `start()`.
+4. **Nav landed inside the reflection.** The mirrored mark hangs ~0.88 of its own
+   height below the waterline, so the gap must scale with `--mark-size`, not sit at
+   a fixed rem.
+
+### Verification
+
+0.30ms/frame (56× under the 60fps budget), no console errors, mobile 390×844 clean
+with no overflow, and the ∇ does not shift between STILL and WAKE — the crossfade
+mismatch was the top-flagged risk. Confirmed live on https://ptolichus.com.
