@@ -19,11 +19,19 @@
 
   <style>
     :root {
-      --bg:     #08080a;
-      --ink:    #e6e4e0;
-      --muted:  #6f6d69;
-      --whisper:#57555e;  /* quiet but still legible */
-      --dim:    #35343a;  /* hairlines only, never text */
+      --bg:      #08080a;
+      --ink:     #e6e4e0;
+      --muted:   #6f6d69;
+      --whisper: #57555e;
+      --dim:     #35343a;
+
+      /* The mark's size and the gap beneath it are shared constants: the
+         waterline is derived from them, in CSS, so the reflection lands in the
+         right place with no JavaScript. */
+      --mark-size: clamp(5.5rem, 22vmin, 11rem);
+      --rule-gap:  2.25rem;
+
+      --serif: Georgia, "Times New Roman", serif;
     }
 
     *, *::before, *::after { box-sizing: border-box; }
@@ -43,10 +51,11 @@
       min-height: 100svh;
       padding: 2rem 1.5rem;
       text-align: center;
-      overflow-x: hidden;
+      overflow: hidden;
     }
 
-    /* A faint pool of light behind the mark. */
+    /* A faint pool of light behind the mark. It bleeds past the waterline on its
+       own, which is why the reflection never needs to redraw it. */
     body::before {
       content: "";
       position: fixed;
@@ -62,21 +71,24 @@
       animation: rise 1.6s cubic-bezier(.2,.7,.3,1) both;
     }
 
+    /* Everything real sits above the water. */
+    .mark, .rule, .tagline, nav { position: relative; z-index: 1; }
+
     .mark {
-      font-family: Georgia, "Times New Roman", serif;
+      font-family: var(--serif);
       font-weight: 400;
-      font-size: clamp(5.5rem, 22vmin, 11rem);
+      font-size: var(--mark-size);
       line-height: 1;
       margin: 0;
       letter-spacing: 0.02em;
-      animation: breathe 7s ease-in-out infinite;
     }
 
+    /* The mark breathes only when the water is awake — see .is-awake below. */
     .rule {
       width: 3rem;
       height: 1px;
       background: var(--dim);
-      margin: 2.25rem auto 1.75rem;
+      margin: var(--rule-gap) auto 1.75rem;
     }
 
     .tagline {
@@ -84,13 +96,15 @@
       font-size: clamp(0.72rem, 2.4vw, 0.82rem);
       text-transform: uppercase;
       letter-spacing: 0.42em;
-      /* letter-spacing pads the right edge; nudge back to true center */
-      text-indent: 0.42em;
+      text-indent: 0.42em;   /* letter-spacing pads the right edge; recentre */
       color: var(--muted);
     }
 
     nav {
-      margin-top: 3.5rem;
+      /* Clear the reflection. The mirrored mark hangs ~0.88 of its own height
+         below the waterline, so the gap has to scale with the mark, not sit at
+         a fixed rem — otherwise the links land inside the glyph. */
+      margin-top: max(3.5rem, calc(var(--mark-size) * 0.95));
       display: flex;
       align-items: center;
       justify-content: center;
@@ -110,24 +124,109 @@
     }
 
     nav a:hover,
-    nav a:focus-visible {
-      color: var(--ink);
-      border-bottom-color: var(--dim);
-    }
-
+    nav a:focus-visible { color: var(--ink); border-bottom-color: var(--dim); }
     nav a:focus-visible { outline: none; }
 
-    .sep {
+    .sep { color: var(--whisper); font-size: 0.6rem; user-select: none; }
+
+    /* ---------------------------------------------------------------- water */
+
+    /* The waterline is the rule. Everything in here hangs below it. */
+    .water {
+      position: absolute;
+      top: calc(var(--mark-size) + var(--rule-gap));
+      left: 50%;
+      margin-left: -50vw;
+      width: 100vw;
+      height: 62vmin;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+      -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 12%, transparent 78%);
+      mask-image: linear-gradient(to bottom, #000 0%, #000 12%, transparent 78%);
+    }
+
+    /* OFF state: a flawless mirror, pure CSS, no JS required. `.mirror` is a
+       zero-height line at the waterline; the ghost is laid out above it exactly
+       where the real mark is, then flipped down through it. */
+    .mirror {
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 0;
+      transform: scaleY(-0.88);   /* reflections foreshorten */
+      transform-origin: 50% 0%;
+      opacity: 0.15;
+      filter: blur(2px);
+      transition: opacity .3s ease;
+    }
+
+    .ghost {
+      position: absolute;
+      left: 0; right: 0;
+      bottom: var(--rule-gap);
+      margin: 0;
+      font-family: var(--serif);
+      font-weight: 400;
+      font-size: var(--mark-size);
+      line-height: 1;
+      letter-spacing: 0.02em;
+      color: var(--ink);
+    }
+
+    /* ON state: the canvas takes over and the CSS mirror steps aside. */
+    #lake {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      filter: blur(2px);
+      transition: opacity .3s ease;
+    }
+
+    .is-awake #lake  { opacity: 1; }
+    .is-awake .mirror { opacity: 0; }
+    .is-awake .mark  { animation: breathe 7s ease-in-out infinite; }
+
+    /* --------------------------------------------------------------- chrome */
+
+    .toggle {
+      position: fixed;
+      top: 1.5rem;
+      right: 1.75rem;
+      z-index: 4;
+      appearance: none;
+      background: none;
+      border: 0;
+      padding: 0.4rem 0.2rem;
+      font: inherit;
+      font-size: 0.66rem;
+      letter-spacing: 0.3em;
+      text-indent: 0.3em;
+      text-transform: uppercase;
       color: var(--whisper);
-      font-size: 0.6rem;
-      user-select: none;
+      cursor: pointer;
+      transition: color .45s ease;
+    }
+
+    .toggle:hover, .toggle:focus-visible { color: var(--ink); outline: none; }
+
+    /* Static film grain. Not a mood choice: it kills gradient banding on OLED
+       black, and fuses the DOM text and the canvas into one surface. */
+    .grain {
+      position: fixed;
+      inset: -50%;
+      z-index: 3;
+      pointer-events: none;
+      opacity: 0.032;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
     }
 
     footer {
       position: fixed;
-      z-index: 1;
+      z-index: 2;
       bottom: 1.75rem;
-      /* Centered with auto margins, NOT translateX — the `rise` animation below
+      /* Centred with auto margins, NOT translateX — the `rise` animation below
          animates transform, and an animated transform overrides the static one. */
       left: 0;
       right: 0;
@@ -156,20 +255,36 @@
       50%      { opacity: 0.62; }
     }
 
+    /* Reduced motion locks the water still and removes the toggle entirely —
+       the CSS mirror is the whole experience, and it is complete on its own.
+       `.is-awake .mark` outranks a bare `.mark`, so it is named explicitly. */
     @media (prefers-reduced-motion: reduce) {
-      main, footer, .mark { animation: none; }
+      main, footer, .mark, .is-awake .mark { animation: none; }
+      .toggle { display: none; }
+      #lake { display: none; }
+      .mirror { opacity: 0.15 !important; }
     }
 
-    /* Short viewports: unpin the footer so it can't collide with the mark. */
+    /* Short viewports: unpin the footer so it can't collide with the mark, and
+       drop the water, which has nowhere to hang. */
     @media (max-height: 34rem) {
       footer { position: static; margin-top: 3rem; width: auto; }
-      body { justify-content: flex-start; padding-top: 3rem; }
+      body { justify-content: flex-start; padding-top: 3rem; overflow-y: auto; }
+      .water { display: none; }
     }
   </style>
 </head>
 <body>
+  <button type="button" class="toggle" id="toggle" aria-pressed="false">Wake</button>
+
   <main>
     <h1 class="mark">&#916;</h1>
+
+    <div class="water" aria-hidden="true">
+      <div class="mirror"><p class="ghost">&#916;</p></div>
+      <canvas id="lake"></canvas>
+    </div>
+
     <div class="rule"></div>
     <p class="tagline">Two steps ahead</p>
 
@@ -185,39 +300,361 @@
   <!-- Static first line so the page reads with JS off; the script swaps in a random one. -->
   <footer><p id="musing">Your identity is your reality.</p></footer>
 
+  <div class="grain" aria-hidden="true"></div>
+
   <script>
-    (function () {
-      var el = document.getElementById('musing');
-      if (!el) return;
+  /* ==========================================================================
+     Musings — the footer cycles the short ones.
+     ========================================================================== */
+  (function () {
+    var el = document.getElementById('musing');
+    if (!el) return;
 
-      var still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-      fetch('/musings.json')
-        .then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (data) {
-          if (!data || !data.musings) return;
+    fetch('/musings.json')
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (data) {
+        if (!data || !data.musings) return;
 
-          // The footer is a whisper, not a paragraph — only short lines belong here.
-          var pool = data.musings
-            .map(function (m) { return m.text; })
-            .filter(function (t) { return t.length <= 120; });
-          if (!pool.length) return;
+        // The footer is a whisper, not a paragraph — only short lines belong here.
+        var pool = data.musings
+          .map(function (m) { return m.text; })
+          .filter(function (t) { return t.length <= 120; });
+        if (!pool.length) return;
 
-          var i = Math.floor(Math.random() * pool.length);
-          el.textContent = pool[i];
-          if (still || pool.length < 2) return;
+        var i = Math.floor(Math.random() * pool.length);
+        el.textContent = pool[i];
+        if (still || pool.length < 2) return;
 
-          setInterval(function () {
-            el.style.opacity = '0';
-            setTimeout(function () {
-              i = (i + 1) % pool.length;
-              el.textContent = pool[i];
-              el.style.opacity = '1';
-            }, 1200);
-          }, 14000);
-        })
-        .catch(function () { /* keep the static line */ });
-    })();
+        setInterval(function () {
+          el.style.opacity = '0';
+          setTimeout(function () {
+            i = (i + 1) % pool.length;
+            el.textContent = pool[i];
+            el.style.opacity = '1';
+          }, 1200);
+        }, 14000);
+      })
+      .catch(function () { /* keep the static line */ });
+  })();
+
+  /* ==========================================================================
+     The lake.
+
+     One rule governs this whole thing: the world above the waterline never
+     moves. Only its reflection does. Reality is fixed; its image trembles.
+
+     A 1D heightfield (a few hundred columns) is integrated with a damped wave
+     equation. Each column then displaces a vertical slice of a pre-rendered,
+     already-mirrored snapshot of the mark. That snapshot is drawn once, because
+     by law the thing being reflected never changes.
+     ========================================================================== */
+  (function () {
+    var REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var KEY     = 'ptolichus:lake';
+
+    var body   = document.body;
+    var btn    = document.getElementById('toggle');
+    var canvas = document.getElementById('lake');
+    var water  = document.querySelector('.water');
+    var mark   = document.querySelector('.mark');
+    var rule   = document.querySelector('.rule');
+    if (!canvas || !water || !mark || !rule) return;
+
+    var ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    /* --- tuning ---------------------------------------------------------- */
+    var COMPRESS = 0.88;   // reflections foreshorten vertically
+    var ALPHA    = 0.15;   // the reflection is a ghost, not a mirror
+    var TENSION  = 0.024;  // wave stiffness — low, so motion is reluctant
+    var DAMP     = 0.982;  // disturbances die in ~4s
+    var AMP      = 1.0;    // px of vertical displacement per unit height
+    var SHEAR    = 0.55;   // horizontal smear from surface slope
+    var SWELL    = 1.7;    // px, the ambient breath of the water
+
+    var src = document.createElement('canvas');   // the mirrored world, drawn once
+    var sctx = src.getContext('2d');
+
+    // Slices are composited here at full opacity first, then the finished
+    // surface is laid down in ONE pass at ALPHA. Drawing the slices straight to
+    // screen would compound alpha wherever they overlap, and the reflection
+    // would come out roughly twice as bright as asked for.
+    var work = document.createElement('canvas');
+    var wctx = work.getContext('2d');
+
+    var N = 0, h = null, v = null, jitter = null, colInk = null;
+    var W = 0, H = 0, res = 1, colW = 1;
+    var running = false, raf = 0, t0 = 0;
+    var crossing = null, nextCross = 0;
+    var damping = DAMP;
+
+    /* --- geometry -------------------------------------------------------- */
+
+    function measure() {
+      var wr = water.getBoundingClientRect();
+      W = Math.max(1, Math.round(wr.width));
+      H = Math.max(1, Math.round(wr.height));
+
+      // The reflection is blurred, so full device resolution is wasted work.
+      res = Math.min(window.devicePixelRatio || 1, 1.5);
+      if (W > 900) res = Math.min(res, 1.25);
+
+      canvas.width  = Math.round(W * res);
+      canvas.height = Math.round(H * res);
+      src.width  = canvas.width;
+      src.height = canvas.height;
+      work.width  = canvas.width;
+      work.height = canvas.height;
+
+      N = Math.max(120, Math.min(420, Math.round(W / 3)));
+      colW = W / N;
+
+      var oldH = h;
+      h = new Float32Array(N);
+      v = new Float32Array(N);
+      jitter = new Float32Array(N);
+      for (var i = 0; i < N; i++) {
+        // Deterministic per-column offset: glitter should shimmer, not seethe.
+        jitter[i] = ((Math.sin(i * 12.9898) * 43758.5453) % 1 + 1) % 1;
+      }
+      if (oldH) h.set(oldH.subarray(0, Math.min(oldH.length, N)));
+
+      paintSource();
+    }
+
+    /* Draws the mark, mirrored and foreshortened, into the source canvas.
+       Origin is the waterline; u is signed distance from it (negative = above). */
+    function paintSource() {
+      var mr = mark.getBoundingClientRect();
+      var waterlineY = rule.getBoundingClientRect().top;
+      var size = parseFloat(getComputedStyle(mark).fontSize) || 100;
+      var font = '400 ' + size + 'px Georgia, "Times New Roman", serif';
+
+      sctx.setTransform(1, 0, 0, 1, 0, 0);
+      sctx.clearRect(0, 0, src.width, src.height);
+      sctx.font = font;
+
+      // Where the alphabetic baseline sits inside a line box of height 1em —
+      // the CSS half-leading formula, so canvas and DOM agree on the glyph.
+      var m = sctx.measureText('Δ');
+      var A = m.fontBoundingBoxAscent  || size * 0.917;
+      var D = m.fontBoundingBoxDescent || size * 0.219;
+      var baselineFromTop = (size - (A + D)) / 2 + A;
+      var baselineU = (mr.top + baselineFromTop) - waterlineY;   // negative
+
+      sctx.setTransform(res, 0, 0, -res * COMPRESS, 0, 0);
+      sctx.textAlign = 'center';
+      sctx.textBaseline = 'alphabetic';
+      sctx.fillStyle = '#e6e4e0';
+      sctx.font = font;
+      sctx.fillText('Δ', W / 2, baselineU);
+      sctx.setTransform(1, 0, 0, 1, 0, 0);
+
+      // Per-column reflectivity. Glitter is light bouncing off something, so a
+      // column with nothing reflected in it must never glint — otherwise the
+      // specular flecks scatter across empty black and read as dust, not water.
+      var img = sctx.getImageData(0, 0, src.width, src.height).data;
+      colInk = new Float32Array(N);
+      var stride = colW * res;
+      for (var y = 0; y < src.height; y += 2) {
+        var row = y * src.width;
+        for (var x = 0; x < src.width; x++) {
+          var a = img[(row + x) * 4 + 3];
+          if (a < 8) continue;
+          var ci = Math.min(N - 1, Math.floor(x / stride));
+          if (a / 255 > colInk[ci]) colInk[ci] = a / 255;
+        }
+      }
+    }
+
+    /* --- simulation ------------------------------------------------------ */
+
+    function step() {
+      var i, left, right;
+      for (i = 0; i < N; i++) {
+        left  = h[i > 0 ? i - 1 : 0];
+        right = h[i < N - 1 ? i + 1 : N - 1];
+        v[i] += ((left + right) * 0.5 - h[i]) * TENSION;
+        v[i] *= damping;
+      }
+      for (i = 0; i < N; i++) h[i] += v[i];
+    }
+
+    function impulse(x, strength, width) {
+      var c = Math.round(x / colW);
+      var r = Math.max(1, Math.round((width || 26) / colW));
+      for (var i = c - r; i <= c + r; i++) {
+        if (i < 0 || i >= N) continue;
+        var d = (i - c) / r;
+        v[i] += strength * Math.cos(d * Math.PI * 0.5);   // soft-edged, no click
+      }
+    }
+
+    /* --- render ---------------------------------------------------------- */
+
+    function render(now) {
+      var i, slope, dx, dy;
+      var secs = (now - t0) / 1000;
+
+      // Ambient swell: two slow, incommensurate periods so it never visibly loops.
+      var s1 = Math.sin(secs / 9  * Math.PI * 2);
+      var s2 = Math.sin(secs / 13 * Math.PI * 2 + 1.7);
+
+      // Pass 1 — displace the mirrored world, opaque, offscreen.
+      wctx.clearRect(0, 0, work.width, work.height);
+      var sw = colW * res + 1;   // +1px overlap kills seams between slices
+      for (i = 0; i < N; i++) {
+        slope = (h[Math.min(i + 1, N - 1)] - h[Math.max(i - 1, 0)]) * 0.5;
+        dy = (h[i] * AMP + (s1 + s2) * SWELL * 0.5) * res;
+        dx = slope * SHEAR * res;
+        wctx.drawImage(
+          src,
+          i * colW * res, 0, sw, canvas.height,
+          i * colW * res + dx, dy, sw, canvas.height
+        );
+      }
+
+      // Pass 2 — lay the finished surface down once, at the one true alpha.
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.globalAlpha = ALPHA;
+      ctx.drawImage(work, 0, 0);
+
+      // Specular glitter where the surface tilts hardest. This is the only pure
+      // white on the page, and physics earns it.
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = '#ffffff';
+      var band = canvas.height * 0.17;
+      for (i = 0; i < N; i++) {
+        var ink = colInk ? colInk[i] : 1;
+        if (ink < 0.06) continue;                 // nothing here to catch light
+        slope = Math.abs(h[Math.min(i + 1, N - 1)] - h[Math.max(i - 1, 0)]);
+        if (slope < 0.19) continue;
+        ctx.globalAlpha = Math.min(0.42, (slope - 0.19) * 1.1) * ink;
+        ctx.fillRect(
+          i * colW * res,
+          band + jitter[i] * band * 1.4 + h[i] * res,
+          1.2 * res, 1.2 * res
+        );
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    /* --- the crossing ---------------------------------------------------- */
+
+    /* Every so often something passes, left to right, and leaves a wake. There
+       is nothing above the line to explain it. You only ever see that it went by. */
+    function updateCrossing(now) {
+      if (crossing) {
+        var p = (now - crossing.t) / crossing.dur;
+        if (p >= 1) { crossing = null; scheduleCross(now); return; }
+        var x = crossing.dir > 0 ? p * W : (1 - p) * W;
+        impulse(x, 0.24, 34);
+        return;
+      }
+      if (now >= nextCross) {
+        crossing = { t: now, dur: 6000, dir: Math.random() < 0.5 ? 1 : -1 };
+      }
+    }
+
+    function scheduleCross(now) {
+      nextCross = now + 45000 + Math.random() * 25000;
+    }
+
+    /* --- loop ------------------------------------------------------------ */
+
+    function frame(now) {
+      if (!running) return;
+      updateCrossing(now);
+      step();
+      render(now);
+      raf = requestAnimationFrame(frame);
+    }
+
+    function start() {
+      if (running) return;
+      running = true;
+      damping = DAMP;
+      t0 = performance.now();
+      scheduleCross(t0);
+      nextCross = t0 + 8000;          // one guaranteed sighting for the impatient
+      render(t0);                     // paint once now: rAF never fires in a
+                                      // background tab, and a blank canvas
+                                      // would show through as nothing at all
+      raf = requestAnimationFrame(frame);
+    }
+
+    function stop() {
+      running = false;
+      if (raf) cancelAnimationFrame(raf);
+      raf = 0;
+    }
+
+    /* --- input ----------------------------------------------------------- */
+
+    var lastX = null;
+    function onPointer(e) {
+      if (!running) return;
+      var wr = water.getBoundingClientRect();
+      if (e.clientY < wr.top || e.clientY > wr.bottom) { lastX = null; return; }
+      var x = e.clientX - wr.left;
+      if (lastX !== null) {
+        var dxv = Math.abs(x - lastX);
+        impulse(x, -Math.min(0.9, dxv * 0.035), 22);
+      }
+      lastX = x;
+    }
+
+    /* --- state ----------------------------------------------------------- */
+
+    function setAwake(on, withDrop) {
+      body.classList.toggle('is-awake', on);
+      btn.textContent = on ? 'Still' : 'Wake';
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      try { localStorage.setItem(KEY, on ? '1' : '0'); } catch (err) { /* private mode */ }
+
+      if (on) {
+        start();
+        // A single drop falls from the mark and blooms in its own reflection.
+        if (withDrop) setTimeout(function () { impulse(W / 2, 1.6, 30); }, 90);
+      } else if (withDrop) {
+        // Watch the water be stilled, then hand back to the CSS mirror.
+        damping = 0.9;
+        setTimeout(stop, 1500);
+      } else {
+        stop();
+      }
+    }
+
+    /* --- wiring ---------------------------------------------------------- */
+
+    measure();
+
+    var stored = null;
+    try { stored = localStorage.getItem(KEY); } catch (err) { /* private mode */ }
+    var initial = REDUCED ? false : stored !== '0';
+
+    btn.addEventListener('click', function () {
+      setAwake(!body.classList.contains('is-awake'), true);
+    });
+
+    window.addEventListener('pointermove', onPointer, { passive: true });
+
+    var rt = 0;
+    window.addEventListener('resize', function () {
+      clearTimeout(rt);
+      rt = setTimeout(measure, 160);
+    });
+
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) stop();
+      else if (body.classList.contains('is-awake')) start();
+    });
+
+    setAwake(initial, false);
+  })();
   </script>
 </body>
 </html>
