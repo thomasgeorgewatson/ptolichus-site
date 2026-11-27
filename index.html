@@ -278,8 +278,8 @@
         if (!p.length) return;
         pool = p; mi = Math.floor(Math.random() * p.length); poolReady = true;
         musEl.textContent = pool[mi];
-        if (gl && lake) lake.onPool();
-        else if (!gl) domCycle();
+        if (gl && lake && !dead) lake.onPool();
+        else if (!gl || dead) domCycle();
       })
       .catch(function () {});
 
@@ -685,8 +685,9 @@
       if (!awake && now > stillUntil && energy < 50) { running = false; draw(now); return; }
       raf = requestAnimationFrame(frame);
     }
+    var dead = false;
     function start() {
-      if (running) return;
+      if (running || dead) return;
       running = true; last = performance.now();
       raf = requestAnimationFrame(frame);
     }
@@ -734,6 +735,15 @@
     /* ------------------------------------------------------------- wiring */
     measure();
     root.classList.add('gl');
+
+    // The GPU can drop the context (iOS does it to background tabs). Fall back
+    // to the static page: CSS reflections, the musing in the DOM, no toggle.
+    cv.addEventListener('webglcontextlost', function () {
+      dead = true; running = false; cancelAnimationFrame(raf);
+      root.classList.remove('gl'); btn.hidden = true;
+      musEl.textContent = pool[mi]; musEl.style.opacity = '';
+      if (poolReady) domCycle();
+    }, false);
 
     var lake = {
       onPool: function () {
