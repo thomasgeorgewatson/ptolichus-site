@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ptolichus</title>
   <meta name="description" content="Two steps ahead.">
-  <meta name="theme-color" content="#08080a">
+  <meta name="theme-color" content="#050507">
 
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="ptolichus">
@@ -18,642 +18,770 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2308080a'/%3E%3Ctext x='16' y='24' font-family='Georgia,serif' font-size='22' fill='%23e6e4e0' text-anchor='middle'%3E%CE%94%3C/text%3E%3C/svg%3E">
 
   <style>
+    /* The lake is the site. One horizon, one mark standing on it, three lamps
+       on the far shore. Everything below the line is water. */
     :root {
-      --bg:      #08080a;
-      --ink:     #e6e4e0;
-      --muted:   #6f6d69;
-      --whisper: #57555e;
-      --dim:     #35343a;
+      --sky-top: #040406;
+      --sky-low: #0d0d11;
+      --water:   #020203;
+      --ink:     #d9d6d0;
+      --muted:   #66645f;
+      --whisper: #46454a;
+      --lamp:    #d6ae72;              /* the only colour on the page */
 
-      /* The mark's size and the gap beneath it are shared constants: the
-         waterline is derived from them, in CSS, so the reflection lands in the
-         right place with no JavaScript. */
-      --mark-size: clamp(5.5rem, 22vmin, 11rem);
-      --rule-gap:  2.25rem;
-
+      --hz:   41vh;                    /* the horizon */
+      --mark: clamp(4rem, 17vmin, 9.5rem);
       --serif: Georgia, "Times New Roman", serif;
     }
+    @supports (height: 1svh) { :root { --hz: 41svh; } }
 
     *, *::before, *::after { box-sizing: border-box; }
-
-    html, body { height: 100%; }
+    html, body { height: 100%; margin: 0; }
 
     body {
-      margin: 0;
-      background: var(--bg);
-      color: var(--ink);
-      font-family: ui-sans-serif, -apple-system, "Helvetica Neue", Arial, sans-serif;
-      -webkit-font-smoothing: antialiased;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
       min-height: 100svh;
-      padding: 2rem 1.5rem;
-      text-align: center;
       overflow: hidden;
-    }
-
-    /* A faint pool of light behind the mark. It bleeds past the waterline on its
-       own, which is why the reflection never needs to redraw it. */
-    body::before {
-      content: "";
-      position: fixed;
-      inset: 0;
-      background: radial-gradient(58vmin 58vmin at 50% 42%, #16161c 0%, transparent 70%);
-      pointer-events: none;
-      z-index: 0;
-    }
-
-    main {
-      position: relative;
-      z-index: 1;
-      animation: rise 1.6s cubic-bezier(.2,.7,.3,1) both;
-    }
-
-    /* Everything real sits above the water. */
-    .mark, .rule, .tagline, nav { position: relative; z-index: 1; }
-
-    .mark {
-      font-family: var(--serif);
-      font-weight: 400;
-      font-size: var(--mark-size);
-      line-height: 1;
-      margin: 0;
-      letter-spacing: 0.02em;
-    }
-
-    /* The mark breathes only when the water is awake — see .is-awake below. */
-    .rule {
-      width: 3rem;
-      height: 1px;
-      background: var(--dim);
-      margin: var(--rule-gap) auto 1.75rem;
-    }
-
-    .tagline {
-      margin: 0;
-      font-size: clamp(0.72rem, 2.4vw, 0.82rem);
-      text-transform: uppercase;
-      letter-spacing: 0.42em;
-      text-indent: 0.42em;   /* letter-spacing pads the right edge; recentre */
-      color: var(--muted);
-    }
-
-    nav {
-      /* Clear the reflection. The mirrored mark hangs ~0.88 of its own height
-         below the waterline, so the gap has to scale with the mark, not sit at
-         a fixed rem — otherwise the links land inside the glyph. */
-      margin-top: max(3.5rem, calc(var(--mark-size) * 0.95));
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 1.1rem;
-    }
-
-    nav a {
-      color: var(--muted);
-      text-decoration: none;
-      font-size: 0.78rem;
-      letter-spacing: 0.22em;
-      text-transform: uppercase;
-      text-indent: 0.22em;
-      padding: 0.4rem 0.1rem;
-      border-bottom: 1px solid transparent;
-      transition: color .45s ease, border-color .45s ease;
-    }
-
-    nav a:hover,
-    nav a:focus-visible { color: var(--ink); border-bottom-color: var(--dim); }
-    nav a:focus-visible { outline: none; }
-
-    .sep { color: var(--whisper); font-size: 0.6rem; user-select: none; }
-
-    /* ---------------------------------------------------------------- water */
-
-    /* The waterline is the rule. Everything in here hangs below it. */
-    .water {
-      position: absolute;
-      top: calc(var(--mark-size) + var(--rule-gap));
-      left: 50%;
-      margin-left: -50vw;
-      width: 100vw;
-      height: 62vmin;
-      z-index: 0;
-      pointer-events: none;
-      overflow: hidden;
-      -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 12%, transparent 78%);
-      mask-image: linear-gradient(to bottom, #000 0%, #000 12%, transparent 78%);
-    }
-
-    /* OFF state: a flawless mirror, pure CSS, no JS required. `.mirror` is a
-       zero-height line at the waterline; the ghost is laid out above it exactly
-       where the real mark is, then flipped down through it. */
-    .mirror {
-      position: absolute;
-      top: 0; left: 0; right: 0;
-      height: 0;
-      transform: scaleY(-0.88);   /* reflections foreshorten */
-      transform-origin: 50% 0%;
-      opacity: 0.15;
-      filter: blur(2px);
-      transition: opacity .3s ease;
-    }
-
-    .ghost {
-      position: absolute;
-      left: 0; right: 0;
-      bottom: var(--rule-gap);
-      margin: 0;
-      font-family: var(--serif);
-      font-weight: 400;
-      font-size: var(--mark-size);
-      line-height: 1;
-      letter-spacing: 0.02em;
       color: var(--ink);
+      font-family: var(--serif);
+      -webkit-font-smoothing: antialiased;
+      background:
+        linear-gradient(to bottom,
+          var(--sky-top) 0,
+          var(--sky-low) var(--hz),
+          #08080b var(--hz),
+          var(--water) calc(var(--hz) + 30vh));
     }
 
-    /* ON state: the canvas takes over and the CSS mirror steps aside. */
     #lake {
-      position: absolute;
+      position: fixed;
       inset: 0;
       width: 100%;
       height: 100%;
-      opacity: 0;
-      filter: blur(2px);
-      transition: opacity .3s ease;
+      display: none;
+      touch-action: none;
+      z-index: 0;
+    }
+    .gl #lake { display: block; }
+
+    main { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+
+    /* The Δ stands on the horizon: its baseline is the line. With Georgia at
+       line-height 1 the baseline sits 0.849em down the box. */
+    .mark, .ghost {
+      position: absolute;
+      left: 50%;
+      top: calc(var(--hz) - var(--mark) * 0.849);
+      margin: 0;
+      font-family: var(--serif);
+      font-weight: 400;
+      font-size: var(--mark);
+      line-height: 1;
+      color: var(--ink);
+      transform: translateX(-50%);
     }
 
-    .is-awake #lake  { opacity: 1; }
-    .is-awake .mirror { opacity: 0; }
-    .is-awake .mark  { animation: breathe 7s ease-in-out infinite; }
+    /* No-JS reflection: the mark flipped through its own baseline. */
+    .ghost {
+      transform: translateX(-50%) scaleY(-0.92);
+      transform-origin: 50% 84.9%;
+      opacity: 0.11;
+      filter: blur(1.5px);
+      -webkit-mask-image: linear-gradient(to top, transparent 15%, #000 80%);
+      mask-image: linear-gradient(to top, transparent 15%, #000 80%);
+    }
+    .gl .ghost { display: none; }
 
-    /* --------------------------------------------------------------- chrome */
+    /* ------------------------------------------------ lamps on the far shore */
+
+    nav a {
+      position: absolute;
+      left: var(--x);
+      top: var(--hz);
+      transform: translate(-50%, -100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.55rem;
+      padding: 0.7rem 0.6rem 0.25rem;
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 0.74rem;
+      letter-spacing: 0.04em;
+      pointer-events: auto;
+      border-radius: 2px;
+      transition: color .5s ease;
+    }
+    nav a:nth-child(1) { --x: 16%; }
+    nav a:nth-child(2) { --x: 73%; }
+    nav a:nth-child(3) { --x: 87%; }
+
+    .lamp {
+      width: 3px;
+      height: 3px;
+      border-radius: 50%;
+      background: #f1d3a0;
+      box-shadow: 0 0 5px 1px rgba(214, 174, 114, .5), 0 0 16px 3px rgba(214, 174, 114, .12);
+      transition: box-shadow .5s ease;
+    }
+
+    /* No-JS reflection of each lamp: a long broken column of light. */
+    nav a::after {
+      content: "";
+      position: absolute;
+      top: 100%;
+      left: 50%;
+      width: 2px;
+      height: 30vh;
+      transform: translateX(-50%);
+      background: repeating-linear-gradient(to bottom,
+        rgba(214,174,114,.30) 0 3px, rgba(214,174,114,.06) 3px 7px);
+      -webkit-mask-image: linear-gradient(#000, transparent);
+      mask-image: linear-gradient(#000, transparent);
+      filter: blur(1px);
+      pointer-events: none;
+    }
+    .gl nav a::after { display: none; }
+
+    nav a:hover, nav a:focus-visible { color: var(--ink); }
+    nav a:hover .lamp, nav a:focus-visible .lamp {
+      box-shadow: 0 0 6px 2px rgba(214, 174, 114, .75), 0 0 26px 6px rgba(214, 174, 114, .2);
+    }
+    nav a:focus-visible {
+      outline: 1px solid rgba(214, 174, 114, .55);
+      outline-offset: 3px;
+    }
+
+    /* ------------------------------------------------------------- the deep */
+
+    .musing {
+      position: absolute;
+      left: 50%;
+      top: calc(var(--hz) + (100vh - var(--hz)) * 0.44);
+      width: min(27.5rem, calc(100% - 3rem));
+      margin: 0;
+      transform: translate(-50%, -50%);
+      text-align: center;
+      font-style: italic;
+      font-size: clamp(1rem, 2.6vw, 1.125rem);
+      line-height: 1.6;
+      white-space: pre-line;
+      color: #7c7e81;
+      opacity: .75;
+      transition: opacity 1.2s ease;
+      pointer-events: none;
+    }
+    /* With the water running, the musing is drawn under the surface; the text
+       stays here for screen readers and copy. */
+    .gl .musing {
+      clip-path: inset(50%);
+      opacity: 0;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+    }
+
+    .tagline {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 1.5rem;
+      margin: 0;
+      z-index: 2;
+      text-align: center;
+      font-style: italic;
+      font-size: 0.8rem;
+      letter-spacing: 0.02em;
+      color: var(--whisper);
+      pointer-events: none;
+    }
 
     .toggle {
       position: fixed;
-      top: 1.5rem;
-      right: 1.75rem;
+      top: 1.1rem;
+      right: 1.1rem;
       z-index: 4;
       appearance: none;
       background: none;
       border: 0;
-      padding: 0.4rem 0.2rem;
-      font: inherit;
-      font-size: 0.66rem;
-      letter-spacing: 0.3em;
-      text-indent: 0.3em;
-      text-transform: uppercase;
+      border-radius: 2px;
+      padding: 0.5rem 0.6rem;
+      font: italic 0.74rem var(--serif);
       color: var(--whisper);
       cursor: pointer;
-      transition: color .45s ease;
+      transition: color .5s ease;
     }
+    .toggle:hover, .toggle:focus-visible { color: var(--ink); }
+    .toggle:focus-visible { outline: 1px solid rgba(214, 174, 114, .55); outline-offset: 2px; }
 
-    .toggle:hover, .toggle:focus-visible { color: var(--ink); outline: none; }
-
-    /* Static film grain. Not a mood choice: it kills gradient banding on OLED
-       black, and fuses the DOM text and the canvas into one surface. */
+    /* Film grain: kills banding on OLED black. */
     .grain {
       position: fixed;
-      inset: -50%;
+      inset: 0;
       z-index: 3;
       pointer-events: none;
-      opacity: 0.032;
+      opacity: 0.03;
       background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
     }
 
-    footer {
-      position: fixed;
-      z-index: 2;
-      bottom: 1.75rem;
-      /* Centred with auto margins, NOT translateX — the `rise` animation below
-         animates transform, and an animated transform overrides the static one. */
-      left: 0;
-      right: 0;
-      margin-inline: auto;
-      width: min(34rem, calc(100% - 3rem));
-      font-size: 0.7rem;
-      line-height: 1.7;
-      font-style: italic;
-      color: var(--whisper);
-      animation: rise 1.6s cubic-bezier(.2,.7,.3,1) .5s both;
+    @media (max-width: 30rem) {
+      nav a:nth-child(1) { --x: 15%; }
+      nav a:nth-child(2) { --x: 71%; }
+      nav a:nth-child(3) { --x: 89%; }
     }
-
-    footer p {
-      margin: 0;
-      white-space: pre-line;   /* musings carry their own line breaks */
-      transition: opacity 1.2s ease;
-    }
-
-    @keyframes rise {
-      from { opacity: 0; transform: translateY(0.9rem); }
-      to   { opacity: 1; transform: translateY(0); }
-    }
-
-    @keyframes breathe {
-      0%, 100% { opacity: 1;    }
-      50%      { opacity: 0.62; }
-    }
-
-    /* Reduced motion locks the water still and removes the toggle entirely —
-       the CSS mirror is the whole experience, and it is complete on its own.
-       `.is-awake .mark` outranks a bare `.mark`, so it is named explicitly. */
     @media (prefers-reduced-motion: reduce) {
-      main, footer, .mark, .is-awake .mark { animation: none; }
-      .toggle { display: none; }
-      #lake { display: none; }
-      .mirror { opacity: 0.15 !important; }
-    }
-
-    /* Short viewports: unpin the footer so it can't collide with the mark, and
-       drop the water, which has nowhere to hang. */
-    @media (max-height: 34rem) {
-      footer { position: static; margin-top: 3rem; width: auto; }
-      body { justify-content: flex-start; padding-top: 3rem; overflow-y: auto; }
-      .water { display: none; }
+      .musing, nav a, .lamp, .toggle { transition: none; }
     }
   </style>
 </head>
 <body>
-  <button type="button" class="toggle" id="toggle" aria-pressed="false">Wake</button>
+  <canvas id="lake" aria-hidden="true"></canvas>
+  <button type="button" class="toggle" id="toggle" aria-pressed="false" hidden>Wake</button>
 
   <main>
     <h1 class="mark">&#916;</h1>
-
-    <div class="water" aria-hidden="true">
-      <div class="mirror"><p class="ghost">&#916;</p></div>
-      <canvas id="lake"></canvas>
-    </div>
-
-    <div class="rule"></div>
-    <p class="tagline">Two steps ahead</p>
+    <div class="ghost" aria-hidden="true">&#916;</div>
 
     <nav>
-      <a href="/musings/">Musings</a>
-      <span class="sep">&middot;</span>
-      <a href="https://www.youtube.com/channel/UCRIpL4CBBHoIC3rx13G2chw" target="_blank" rel="noopener">YouTube</a>
-      <span class="sep">&middot;</span>
-      <a href="https://x.com/ptolichus" target="_blank" rel="noopener">X</a>
+      <a href="/musings/"><span>Musings</span><i class="lamp" aria-hidden="true"></i></a>
+      <a href="https://www.youtube.com/channel/UCRIpL4CBBHoIC3rx13G2chw" target="_blank" rel="noopener"><span>YouTube</span><i class="lamp" aria-hidden="true"></i></a>
+      <a href="https://x.com/ptolichus" target="_blank" rel="noopener"><span>X</span><i class="lamp" aria-hidden="true"></i></a>
     </nav>
   </main>
 
-  <!-- Static first line so the page reads with JS off; the script swaps in a random one. -->
-  <footer><p id="musing">Your identity is your reality.</p></footer>
+  <p class="musing" id="musing">Your identity is your reality.</p>
+  <p class="tagline">Two steps ahead</p>
 
   <div class="grain" aria-hidden="true"></div>
 
   <script>
-  /* ==========================================================================
-     Musings — the footer cycles the short ones.
-     ========================================================================== */
   (function () {
-    var el = document.getElementById('musing');
-    if (!el) return;
+    'use strict';
+    var REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var KEY = 'ptolichus:lake';
+    var root = document.documentElement;
+    var cv = document.getElementById('lake');
+    var btn = document.getElementById('toggle');
+    var musEl = document.getElementById('musing');
+    var mark = document.querySelector('.mark');
+    var links = [].slice.call(document.querySelectorAll('nav a'));
 
-    var still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var pool = [musEl.textContent], mi = 0, poolReady = false;
+    var gl = null;
 
+    /* ------------------------------------------------------------ musings */
     fetch('/musings.json')
       .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (data) {
-        if (!data || !data.musings) return;
-
-        // The footer is a whisper, not a paragraph — only short lines belong here.
-        var pool = data.musings
-          .map(function (m) { return m.text; })
-          .filter(function (t) { return t.length <= 120; });
-        if (!pool.length) return;
-
-        var i = Math.floor(Math.random() * pool.length);
-        el.textContent = pool[i];
-        if (still || pool.length < 2) return;
-
-        setInterval(function () {
-          el.style.opacity = '0';
-          setTimeout(function () {
-            i = (i + 1) % pool.length;
-            el.textContent = pool[i];
-            el.style.opacity = '1';
-          }, 1200);
-        }, 14000);
+      .then(function (d) {
+        if (!d || !d.musings) return;
+        var p = d.musings.map(function (m) { return m.text; })
+                         .filter(function (t) { return t.length <= 120; });
+        if (!p.length) return;
+        pool = p; mi = Math.floor(Math.random() * p.length); poolReady = true;
+        musEl.textContent = pool[mi];
+        if (gl && lake) lake.onPool();
+        else if (!gl) domCycle();
       })
-      .catch(function () { /* keep the static line */ });
-  })();
+      .catch(function () {});
 
-  /* ==========================================================================
-     The lake.
-
-     One rule governs this whole thing: the world above the waterline never
-     moves. Only its reflection does. Reality is fixed; its image trembles.
-
-     A 1D heightfield (a few hundred columns) is integrated with a damped wave
-     equation. Each column then displaces a vertical slice of a pre-rendered,
-     already-mirrored snapshot of the mark. That snapshot is drawn once, because
-     by law the thing being reflected never changes.
-     ========================================================================== */
-  (function () {
-    var REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    var KEY     = 'ptolichus:lake';
-
-    var body   = document.body;
-    var btn    = document.getElementById('toggle');
-    var canvas = document.getElementById('lake');
-    var water  = document.querySelector('.water');
-    var mark   = document.querySelector('.mark');
-    var rule   = document.querySelector('.rule');
-    if (!canvas || !water || !mark || !rule) return;
-
-    var ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    /* --- tuning ---------------------------------------------------------- */
-    var COMPRESS = 0.88;   // reflections foreshorten vertically
-    var ALPHA    = 0.15;   // the reflection is a ghost, not a mirror
-    var TENSION  = 0.024;  // wave stiffness — low, so motion is reluctant
-    var DAMP     = 0.982;  // disturbances die in ~4s
-    var AMP      = 1.0;    // px of vertical displacement per unit height
-    var SHEAR    = 0.55;   // horizontal smear from surface slope
-    var SWELL    = 1.7;    // px, the ambient breath of the water
-
-    var src = document.createElement('canvas');   // the mirrored world, drawn once
-    var sctx = src.getContext('2d');
-
-    // Slices are composited here at full opacity first, then the finished
-    // surface is laid down in ONE pass at ALPHA. Drawing the slices straight to
-    // screen would compound alpha wherever they overlap, and the reflection
-    // would come out roughly twice as bright as asked for.
-    var work = document.createElement('canvas');
-    var wctx = work.getContext('2d');
-
-    var N = 0, h = null, v = null, jitter = null, colInk = null;
-    var W = 0, H = 0, res = 1, colW = 1;
-    var running = false, raf = 0, t0 = 0;
-    var crossing = null, nextCross = 0;
-    var damping = DAMP;
-
-    /* --- geometry -------------------------------------------------------- */
-
-    function measure() {
-      var wr = water.getBoundingClientRect();
-      W = Math.max(1, Math.round(wr.width));
-      H = Math.max(1, Math.round(wr.height));
-
-      // The reflection is blurred, so full device resolution is wasted work.
-      res = Math.min(window.devicePixelRatio || 1, 1.5);
-      if (W > 900) res = Math.min(res, 1.25);
-
-      canvas.width  = Math.round(W * res);
-      canvas.height = Math.round(H * res);
-      src.width  = canvas.width;
-      src.height = canvas.height;
-      work.width  = canvas.width;
-      work.height = canvas.height;
-
-      N = Math.max(120, Math.min(420, Math.round(W / 3)));
-      colW = W / N;
-
-      var oldH = h;
-      h = new Float32Array(N);
-      v = new Float32Array(N);
-      jitter = new Float32Array(N);
-      for (var i = 0; i < N; i++) {
-        // Deterministic per-column offset: glitter should shimmer, not seethe.
-        jitter[i] = ((Math.sin(i * 12.9898) * 43758.5453) % 1 + 1) % 1;
-      }
-      if (oldH) h.set(oldH.subarray(0, Math.min(oldH.length, N)));
-
-      paintSource();
+    // Without WebGL the musing stays in the DOM and simply fades between lines.
+    function domCycle() {
+      if (REDUCED || pool.length < 2) return;
+      setInterval(function () {
+        musEl.style.opacity = '0';
+        setTimeout(function () {
+          mi = (mi + 1) % pool.length;
+          musEl.textContent = pool[mi];
+          musEl.style.opacity = '';
+        }, 1200);
+      }, 14000);
     }
 
-    /* Draws the mark, mirrored and foreshortened, into the source canvas.
-       Origin is the waterline; u is signed distance from it (negative = above). */
-    function paintSource() {
-      var mr = mark.getBoundingClientRect();
-      var waterlineY = rule.getBoundingClientRect().top;
-      var size = parseFloat(getComputedStyle(mark).fontSize) || 100;
-      var font = '400 ' + size + 'px Georgia, "Times New Roman", serif';
+    /* ------------------------------------------------------------- the lake */
+    try {
+      gl = cv.getContext('webgl', { alpha: false, antialias: false, depth: false,
+                                    stencil: false, powerPreference: 'low-power' });
+    } catch (e) { gl = null; }
+    if (!gl) return;
 
-      sctx.setTransform(1, 0, 0, 1, 0, 0);
-      sctx.clearRect(0, 0, src.width, src.height);
-      sctx.font = font;
+    var VS = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
+    var FS = [
+      'precision highp float;',
+      'uniform sampler2D uScene,uSim,uDeep;',
+      'uniform vec2 uRes;uniform float uHz,uT,uAmb,uPx;',
+      'uniform vec3 uL0,uL1,uL2;',
+      'uniform vec4 uDR,uGust;uniform vec3 uDP;',
+      'float hash(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}',
+      // A wave train in world space (x across, z away from you). Phase runs
+      // toward the viewer; deep-water speed sqrt(g k) makes long waves slow
+      // on screen near the horizon for free. Faded out where it would alias.
+      'vec2 wave(vec2 P,vec2 k,float a,float fp,float s){',
+      '  float kl=length(k);float f=smoothstep(2.5,7.,6.2831/kl/fp);',
+      '  return k*(a*f*cos(dot(k,P)+sqrt(9.8*kl)*s*uT));}',
+      'float lamp(vec3 L,float x,float w){float dx=x-L.x;return exp(-dx*dx/(w*w))*L.z;}',
+      'void main(){',
+      '  vec2 p=vec2(gl_FragCoord.x,uRes.y-gl_FragCoord.y);',
+      '  float n=(hash(gl_FragCoord.xy)-.5)/200.;',
+      '  if(p.y<uHz){gl_FragColor=vec4(texture2D(uScene,p/uRes).rgb+n,1.);return;}',
+      '  float D=uRes.y-uHz;float d=max(p.y-uHz,.5);float z=D/d;',
+      '  vec2 P=vec2((p.x-.5*uRes.x)/D*z,z);float fp=z*z/D;',
+      // the night swell: long, low, heavy, rolling in
+      '  vec2 gS=wave(P,vec2(.5,4.2),.017,fp,.20)+wave(P,vec2(-1.3,6.8),.0085,fp,.21)',
+      '         +wave(P,vec2(2.6,11.),.0036,fp,.24);',
+      // cross-ripples riding on it
+      '  vec2 gF=wave(P,vec2(3.,41.),.0013,fp,.33)+wave(P,vec2(-17.,29.),.0011,fp,.31)',
+      '         +wave(P,vec2(9.,90.),.0005,fp,.35)+wave(P,vec2(-38.,70.),.0004,fp,.29);',
+      // a cat\'s paw: a gust patch that roughens and darkens the water it crosses
+      '  vec2 gv=(P-uGust.xy)/vec2(uGust.z*2.4,uGust.z);',
+      '  float r=uGust.w*exp(-dot(gv,gv))*uAmb;',
+      '  vec2 gG=(wave(P,vec2(52.,96.),.0009,fp,.7)+wave(P,vec2(-84.,58.),.0008,fp,.8)',
+      '         +wave(P,vec2(20.,150.),.0004,fp,.9))*r;',
+      '  gS*=uAmb;gF*=uAmb;',
+      '  vec2 g=gS+gF+gG;',
+      '  vec2 st=vec2(p.x/uRes.x,d/D);',
+      '  vec4 s=texture2D(uSim,st);',
+      '  vec2 sg=(s.rg*255.-128.)/127.;',
+      '  float near=1.-d/D;',
+      '  vec2 aOff=vec2(g.x*10.,g.y*(26.+40.*near))*uPx;',
+      '  vec2 sOff=vec2(sg.x*9.,sg.y*(10.+24.*near))*uPx;',
+      '  vec2 off=aOff+sOff;',
+      '  vec2 rp=vec2(p.x+off.x,clamp(uHz-d-off.y,0.,uHz-1.));',
+      '  vec3 refl=texture2D(uScene,rp/uRes).rgb;',
+      '  float fres=mix(.10,.50,near*near);',
+      '  vec3 col=vec3(.006,.007,.009)+refl*fres;',
+      // Sky sheen: any slope tilted toward the horizon glow catches a little
+      // silver. Gated by a threshold so flat water stays black.
+      '  float tA=-(gS.y+gF.y*.5);',
+      '  float tS=clamp(-sg.y*.9+sg.x*.15,0.,1.4)+.3*min(length(sg),1.);',
+      '  float sheen=smoothstep(.02,.13,tA)*.042*(.35+.65*near)+tS*.2*(.6+.4*near)+smoothstep(.03,.2,length(gG))*.08*(.4+.6*near);',
+      '  col+=vec3(.52,.55,.62)*sheen;',
+      '  col*=1.-.22*r;',
+      '  float glint=.25+smoothstep(.02,.18,abs(g.y+sg.y*.4))*1.4;',
+      '  float w=(1.3*uPx+d*.012)*(1.+1.6*r);float lx=p.x+(g.x*22.+sg.x*26.)*uPx;',
+      '  float ls=lamp(uL0,lx,w)+lamp(uL1,lx,w)+lamp(uL2,lx,w);',
+      '  col+=vec3(.86,.68,.44)*ls*.30*glint*(1.-.35*r)*exp(-d/(D*.62));',
+      '  if(uDP.x>.001){',
+      // the musing bends with the swell and the wake, never with the fine chop
+      '    vec2 mo=vec2(gS.x*10.,gS.y*30.)*uPx*.45+vec2(gF.x,gF.y)*uPx*1.5+sOff;',
+      '    vec2 q=p+mo*(1.+uDP.y)-uDR.xy-vec2(0.,uDP.z);vec2 u=q/uDR.zw;',
+      '    if(u.x>0.&&u.x<1.&&u.y>0.&&u.y<1.){',
+      '      float a1=texture2D(uDeep,vec2(u.x,u.y*.5)).a;',
+      '      float a2=texture2D(uDeep,vec2(u.x,.5+u.y*.5)).a;',
+      '      float a=mix(a1,a2,uDP.y)*uDP.x;',
+      '      col=mix(col,vec3(.60,.62,.65),a*.68);}}',
+      '  gl_FragColor=vec4(col+n,1.);}'
+    ].join('\n');
 
-      // Where the alphabetic baseline sits inside a line box of height 1em —
-      // the CSS half-leading formula, so canvas and DOM agree on the glyph.
-      var m = sctx.measureText('Δ');
-      var A = m.fontBoundingBoxAscent  || size * 0.917;
-      var D = m.fontBoundingBoxDescent || size * 0.219;
-      var baselineFromTop = (size - (A + D)) / 2 + A;
-      var baselineU = (mr.top + baselineFromTop) - waterlineY;   // negative
+    function sh(type, src) {
+      var s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+      return s;
+    }
+    var prog;
+    try {
+      prog = gl.createProgram();
+      gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS));
+      gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS));
+      gl.linkProgram(prog);
+      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error('link');
+    } catch (e) { gl = null; if (poolReady) domCycle(); return; }
+    gl.useProgram(prog);
 
-      sctx.setTransform(res, 0, 0, -res * COMPRESS, 0, 0);
-      sctx.textAlign = 'center';
-      sctx.textBaseline = 'alphabetic';
-      sctx.fillStyle = '#e6e4e0';
-      sctx.font = font;
-      sctx.fillText('Δ', W / 2, baselineU);
-      sctx.setTransform(1, 0, 0, 1, 0, 0);
+    var buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    var aLoc = gl.getAttribLocation(prog, 'a');
+    gl.enableVertexAttribArray(aLoc);
+    gl.vertexAttribPointer(aLoc, 2, gl.FLOAT, false, 0, 0);
 
-      // Per-column reflectivity. Glitter is light bouncing off something, so a
-      // column with nothing reflected in it must never glint — otherwise the
-      // specular flecks scatter across empty black and read as dust, not water.
-      var img = sctx.getImageData(0, 0, src.width, src.height).data;
-      colInk = new Float32Array(N);
-      var stride = colW * res;
-      for (var y = 0; y < src.height; y += 2) {
-        var row = y * src.width;
-        for (var x = 0; x < src.width; x++) {
-          var a = img[(row + x) * 4 + 3];
-          if (a < 8) continue;
-          var ci = Math.min(N - 1, Math.floor(x / stride));
-          if (a / 255 > colInk[ci]) colInk[ci] = a / 255;
+    var U = {};
+    ['uScene','uSim','uDeep','uRes','uHz','uT','uAmb','uPx','uL0','uL1','uL2','uDR','uDP','uGust']
+      .forEach(function (k) { U[k] = gl.getUniformLocation(prog, k); });
+
+    function tex(unit) {
+      var t = gl.createTexture();
+      gl.activeTexture(gl.TEXTURE0 + unit);
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      return t;
+    }
+    var tScene = tex(0), tSim = tex(1), tDeep = tex(2);
+    gl.uniform1i(U.uScene, 0); gl.uniform1i(U.uSim, 1); gl.uniform1i(U.uDeep, 2);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+
+    var scene = document.createElement('canvas'), sctx = scene.getContext('2d');
+    var deep = document.createElement('canvas'), dctx = deep.getContext('2d');
+
+    /* ------------------------------------------------------------ geometry */
+    var W, H, hz, D, dpr, q = 1, fs;
+    var lampPos = [[0,0],[0,0],[0,0]], lampK = [1,1,1], lampT = [1,1,1];
+
+    /* The wake is simulated in screen space, but perspective is baked into the
+       wave speed per row: ripples near the horizon travel slower and stay
+       flatter, the way far water does. */
+    var nx, nz, cell, A, B, kx, kz, simData;
+
+    function measure() {
+      W = innerWidth; H = innerHeight;
+      fs = parseFloat(getComputedStyle(mark).fontSize) || 100;
+      hz = mark.getBoundingClientRect().top + fs * 0.849;
+      D = H - hz;
+      dpr = Math.min(devicePixelRatio || 1, 1.5) * q;
+      cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+      gl.viewport(0, 0, cv.width, cv.height);
+      links.forEach(function (a, i) {
+        var r = a.querySelector('.lamp').getBoundingClientRect();
+        lampPos[i] = [r.left + r.width / 2, r.top + r.height / 2];
+      });
+      paintScene();
+      if (!A || measure.W !== W || measure.H !== H) allocSim();
+      measure.W = W; measure.H = H;
+      if (cur.text) buildDeep(cur.text);
+    }
+
+    function allocSim() {
+      cell = W < 700 ? 4 : 6;
+      nx = Math.ceil(W / cell) + 1; nz = Math.ceil(D / cell) + 1;
+      A = new Float32Array(nx * nz); B = new Float32Array(nx * nz);
+      kx = new Float32Array(nz); kz = new Float32Array(nz);
+      for (var j = 0; j < nz; j++) {
+        var f = 0.22 + 0.78 * (j / (nz - 1));
+        kx[j] = 0.30 * f; kz[j] = 0.30 * f * f;
+      }
+      simData = new Uint8Array(nx * nz * 4);
+      for (var i = 0; i < simData.length; i++) simData[i] = 128;
+      gl.activeTexture(gl.TEXTURE1);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, nx, nz, 0, gl.RGBA, gl.UNSIGNED_BYTE, simData);
+    }
+
+    function paintScene() {
+      scene.width = cv.width; scene.height = cv.height;
+      var c = sctx;
+      c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      var g = c.createLinearGradient(0, 0, 0, hz);
+      g.addColorStop(0, '#040406'); g.addColorStop(0.7, '#08080b'); g.addColorStop(1, '#111116');
+      c.fillStyle = g; c.fillRect(0, 0, W, hz + 1);
+      // the faint pool of light behind the mark, kept from the live page
+      var r = Math.min(W, H) * 0.42;
+      var rg = c.createRadialGradient(W / 2, hz - fs * 0.35, 0, W / 2, hz - fs * 0.35, r);
+      rg.addColorStop(0, 'rgba(26,26,32,.55)'); rg.addColorStop(1, 'rgba(26,26,32,0)');
+      c.fillStyle = rg; c.fillRect(0, 0, W, hz);
+      // the far shore: a low, uneven tree line, darker than the sky
+      c.fillStyle = '#030304';
+      c.beginPath(); c.moveTo(0, hz + 1);
+      for (var x = 0; x <= W + 4; x += 4) {
+        var s = 2.5 + 5 * Math.pow(0.5 + 0.5 * Math.sin(x * 0.0071 + 1.3), 2) *
+                (0.6 + 0.4 * Math.sin(x * 0.043)) + 1.6 * Math.abs(Math.sin(x * 0.19));
+        c.lineTo(x, hz - s);
+      }
+      c.lineTo(W + 4, hz + 1); c.closePath(); c.fill();
+      // lamps
+      lampPos.forEach(function (lp) {
+        var lg = c.createRadialGradient(lp[0], lp[1], 0, lp[0], lp[1], 14);
+        lg.addColorStop(0, 'rgba(214,174,114,.42)'); lg.addColorStop(1, 'rgba(214,174,114,0)');
+        c.fillStyle = lg; c.fillRect(lp[0] - 14, lp[1] - 14, 28, 28);
+        c.fillStyle = '#f1d3a0'; c.beginPath(); c.arc(lp[0], lp[1], 1.5, 0, 7); c.fill();
+      });
+      // the mark, standing on its baseline
+      c.font = '400 ' + fs + 'px Georgia, "Times New Roman", serif';
+      c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+      c.fillStyle = '#d9d6d0';
+      c.fillText('Δ', W / 2, hz);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, scene);
+    }
+
+    /* --------------------------------------------------------- simulation */
+    var damp = 0.988;
+    function step() {
+      var i, j, row, h, lap;
+      for (j = 1; j < nz - 1; j++) {
+        row = j * nx; var ax = kx[j], az = kz[j];
+        for (i = 1; i < nx - 1; i++) {
+          var k = row + i; h = A[k];
+          lap = ax * (A[k - 1] + A[k + 1] - 2 * h) + az * (A[k - nx] + A[k + nx] - 2 * h);
+          B[k] = (h + (h - B[k]) * damp + lap) * 0.9995;
+        }
+      }
+      var t = A; A = B; B = t;
+    }
+    var energy = 0;
+    function upload() {
+      var e = 0;
+      for (var j = 1; j < nz - 1; j++) {
+        var row = j * nx;
+        for (var i = 1; i < nx - 1; i++) {
+          var k = row + i, o = k * 4;
+          var gx = (A[k + 1] - A[k - 1]) * 2400, gz = (A[k + nx] - A[k - nx]) * 2400;
+          e += gx * gx + gz * gz;
+          gx = 128 + gx; gz = 128 + gz;
+          simData[o] = gx < 1 ? 1 : gx > 255 ? 255 : gx;
+          simData[o + 1] = gz < 1 ? 1 : gz > 255 ? 255 : gz;
+        }
+      }
+      energy = e;
+      gl.activeTexture(gl.TEXTURE1);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, nx, nz, gl.RGBA, gl.UNSIGNED_BYTE, simData);
+    }
+    // A soft press into the surface, smaller the farther it is from you.
+    function poke(x, y, amt) {
+      var d = y - hz; if (d < 2 || x < 0 || x > W) return;
+      var persp = 0.25 + 0.75 * (d / D);
+      var ci = x / cell, cj = d / cell, r = Math.max(1.2, 2.6 * persp);
+      var ry = Math.max(1, r * (0.35 + 0.65 * persp));
+      for (var j = Math.floor(cj - ry); j <= Math.ceil(cj + ry); j++) {
+        if (j < 1 || j >= nz - 1) continue;
+        for (var i = Math.floor(ci - r); i <= Math.ceil(ci + r); i++) {
+          if (i < 1 || i >= nx - 1) continue;
+          var dx = (i - ci) / r, dy = (j - cj) / ry, q2 = dx * dx + dy * dy;
+          if (q2 >= 1) continue;
+          A[j * nx + i] -= amt * persp * 0.5 * (1 + Math.cos(Math.PI * Math.sqrt(q2)));
         }
       }
     }
 
-    /* --- simulation ------------------------------------------------------ */
+    /* ----------------------------------------------------------- the deep */
+    var RISE = 4800, SINK = 4200, GAP = 2600;
+    var cur = { text: null, phase: 'wait', t0: 0, depth: 1, rect: [0, 0, 1, 1] };
 
-    function step() {
-      var i, left, right;
-      for (i = 0; i < N; i++) {
-        left  = h[i > 0 ? i - 1 : 0];
-        right = h[i < N - 1 ? i + 1 : N - 1];
-        v[i] += ((left + right) * 0.5 - h[i]) * TENSION;
-        v[i] *= damping;
+    function wrap(text, max) {
+      var out = [];
+      text.split('\n').forEach(function (para) {
+        var line = '';
+        para.split(/\s+/).forEach(function (w) {
+          var t = line ? line + ' ' + w : w;
+          if (line && dctx.measureText(t).width > max) { out.push(line); line = w; }
+          else line = t;
+        });
+        out.push(line);
+      });
+      return out;
+    }
+    function buildDeep(text) {
+      var f = W < 520 ? 16 : 18, lh = f * 1.6, pad = 12;
+      var font = 'italic 400 ' + f + 'px Georgia, "Times New Roman", serif';
+      dctx.font = font;
+      var mw = Math.min(W - 48, 440);
+      var lines = wrap(text, mw);
+      // Balance the lines: no orphaned last word.
+      for (var bw = mw - 8; bw > mw * 0.45; bw -= 8) {
+        var tryL = wrap(text, bw);
+        if (tryL.length > lines.length) break;
+        lines = tryL;
       }
-      for (i = 0; i < N; i++) h[i] += v[i];
+      var hh = lines.length * lh + pad * 2, ww = mw + pad * 2;
+      var ph = Math.ceil(hh * dpr);
+      deep.width = Math.ceil(ww * dpr); deep.height = ph * 2;
+      var c = dctx;
+      function draw(oy, blur) {
+        c.setTransform(dpr, 0, 0, dpr, 0, oy);
+        c.font = font; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#fff';
+        lines.forEach(function (l, i) {
+          var y = pad + lh * (i + 0.5);
+          if (!blur) { c.globalAlpha = 1; c.fillText(l, ww / 2, y); return; }
+          c.globalAlpha = 0.12;
+          for (var a = 0; a < 12; a++) {
+            var an = a / 12 * Math.PI * 2;
+            c.fillText(l, ww / 2 + Math.cos(an) * 3.2, y + Math.sin(an) * 2.4);
+          }
+        });
+        c.globalAlpha = 1;
+      }
+      draw(0, false); draw(ph, true);
+      gl.activeTexture(gl.TEXTURE2);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, deep);
+      var hang = hz + D * 0.44;
+      cur.rect = [(W / 2 - ww / 2) * dpr, (hang - hh / 2) * dpr, deep.width, ph];
+    }
+    function show(text) {
+      cur.text = text; musEl.textContent = text; buildDeep(text);
+    }
+    function holdFor(t) { return 7000 + t.length * 70; }
+    function ease(k) { return k * k * (3 - 2 * k); }
+
+    function updateDeep(now) {
+      var k;
+      if (cur.phase === 'wait') {
+        cur.depth = 1;
+        if (now - cur.t0 > GAP) { show(pool[mi]); cur.phase = 'rise'; cur.t0 = now; }
+      } else if (cur.phase === 'rise') {
+        k = Math.min(1, (now - cur.t0) / RISE); cur.depth = 1 - ease(k);
+        if (k >= 1) { cur.phase = 'hold'; cur.t0 = now; }
+      } else if (cur.phase === 'hold') {
+        cur.depth = 0;
+        if (awake && now - cur.t0 > holdFor(cur.text)) { cur.phase = 'sink'; cur.t0 = now; }
+      } else if (cur.phase === 'sink') {
+        k = Math.min(1, (now - cur.t0) / SINK); cur.depth = ease(k);
+        if (k >= 1) { cur.phase = 'wait'; cur.t0 = now; mi = (mi + 1) % pool.length; }
+      }
     }
 
-    function impulse(x, strength, width) {
-      var c = Math.round(x / colW);
-      var r = Math.max(1, Math.round((width || 26) / colW));
-      for (var i = c - r; i <= c + r; i++) {
-        if (i < 0 || i >= N) continue;
-        var d = (i - c) / r;
-        v[i] += strength * Math.cos(d * Math.PI * 0.5);   // soft-edged, no click
+    /* ---------------------------------------------------------- rendering */
+    var amb = 1, ambT = 1, t0 = performance.now();
+    function draw(now) {
+      gl.uniform2f(U.uRes, cv.width, cv.height);
+      gl.uniform1f(U.uHz, hz * dpr);
+      gl.uniform1f(U.uT, (now - t0) / 1000);
+      gl.uniform1f(U.uAmb, amb);
+      gl.uniform1f(U.uPx, dpr);
+      for (var i = 0; i < 3; i++) {
+        lampK[i] += (lampT[i] - lampK[i]) * 0.06;
+        gl.uniform3f(U['uL' + i], lampPos[i][0] * dpr, lampPos[i][1] * dpr, lampK[i]);
       }
+      var r = cur.rect, dp = cur.text ? cur.depth : 1;
+      gl.uniform4f(U.uDR, r[0], r[1], r[2], r[3]);
+      gl.uniform3f(U.uDP, cur.text ? Math.pow(1 - dp, 1.5) : 0, dp, dp * 42 * dpr);
+      gl.uniform4f(U.uGust, gust.x, gust.z, gust.r, gust.s);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
 
-    /* --- render ---------------------------------------------------------- */
-
-    function render(now) {
-      var i, slope, dx, dy;
-      var secs = (now - t0) / 1000;
-
-      // Ambient swell: two slow, incommensurate periods so it never visibly loops.
-      var s1 = Math.sin(secs / 9  * Math.PI * 2);
-      var s2 = Math.sin(secs / 13 * Math.PI * 2 + 1.7);
-
-      // Pass 1 — displace the mirrored world, opaque, offscreen.
-      wctx.clearRect(0, 0, work.width, work.height);
-      var sw = colW * res + 1;   // +1px overlap kills seams between slices
-      for (i = 0; i < N; i++) {
-        slope = (h[Math.min(i + 1, N - 1)] - h[Math.max(i - 1, 0)]) * 0.5;
-        dy = (h[i] * AMP + (s1 + s2) * SWELL * 0.5) * res;
-        dx = slope * SHEAR * res;
-        wctx.drawImage(
-          src,
-          i * colW * res, 0, sw, canvas.height,
-          i * colW * res + dx, dy, sw, canvas.height
-        );
-      }
-
-      // Pass 2 — lay the finished surface down once, at the one true alpha.
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.globalAlpha = ALPHA;
-      ctx.drawImage(work, 0, 0);
-
-      // Specular glitter where the surface tilts hardest. This is the only pure
-      // white on the page, and physics earns it.
-      ctx.globalAlpha = 1;
-      ctx.fillStyle = '#ffffff';
-      var band = canvas.height * 0.17;
-      for (i = 0; i < N; i++) {
-        var ink = colInk ? colInk[i] : 1;
-        if (ink < 0.06) continue;                 // nothing here to catch light
-        slope = Math.abs(h[Math.min(i + 1, N - 1)] - h[Math.max(i - 1, 0)]);
-        if (slope < 0.19) continue;
-        ctx.globalAlpha = Math.min(0.42, (slope - 0.19) * 1.1) * ink;
-        ctx.fillRect(
-          i * colW * res,
-          band + jitter[i] * band * 1.4 + h[i] * res,
-          1.2 * res, 1.2 * res
-        );
-      }
-      ctx.globalAlpha = 1;
-    }
-
-    /* --- the crossing ---------------------------------------------------- */
-
-    /* Every so often something passes, left to right, and leaves a wake. There
-       is nothing above the line to explain it. You only ever see that it went by. */
-    function updateCrossing(now) {
-      if (crossing) {
-        var p = (now - crossing.t) / crossing.dur;
-        if (p >= 1) { crossing = null; scheduleCross(now); return; }
-        var x = crossing.dir > 0 ? p * W : (1 - p) * W;
-        impulse(x, 0.24, 34);
+    /* --------------------------------------------------------------- loop */
+    var running = false, raf = 0, last = 0, acc = 0, nextFish = 0, slow = 0, frames = 0;
+    /* A gust crosses the lake now and then: a patch of roughened water drifting
+       sideways, in world units so it shrinks with distance. */
+    var gust = { x: 0, z: 3, r: 0.5, s: 0, on: false, t0: 0, dur: 1, from: 0, to: 0 }, nextGust = 0;
+    function updateGust(now) {
+      if (!gust.on) {
+        gust.s = 0;
+        if (awake && now > nextGust) {
+          var z = 1.6 + Math.random() * 3.2, half = (W / 2) / D * z, dir = Math.random() < 0.5 ? -1 : 1;
+          gust.z = z; gust.r = 0.45 + Math.random() * 0.4;
+          gust.from = -dir * (half + gust.r * 2.4); gust.to = dir * (half + gust.r * 2.4);
+          gust.dur = 13000 + Math.random() * 8000; gust.t0 = now; gust.on = true;
+        }
         return;
       }
-      if (now >= nextCross) {
-        crossing = { t: now, dur: 6000, dir: Math.random() < 0.5 ? 1 : -1 };
-      }
+      var k = (now - gust.t0) / gust.dur;
+      if (k >= 1) { gust.on = false; gust.s = 0; nextGust = now + 14000 + Math.random() * 22000; return; }
+      gust.x = gust.from + (gust.to - gust.from) * k;
+      gust.z += 0.0006;                              // drifts slowly outward
+      gust.s = 0.95 * Math.sin(Math.PI * k);
     }
-
-    function scheduleCross(now) {
-      nextCross = now + 45000 + Math.random() * 25000;
-    }
-
-    /* --- loop ------------------------------------------------------------ */
+    var awake = true, stillUntil = 0;
 
     function frame(now) {
       if (!running) return;
-      updateCrossing(now);
-      step();
-      render(now);
+      var dt = Math.min(100, now - last); last = now;
+      acc += dt; var n = 0;
+      while (acc >= 16.6 && n < 3) { step(); acc -= 16.6; n++; }
+      if (n === 3) acc = 0;
+      amb += (ambT - amb) * 0.03;
+      updateGust(now);
+      if (awake && now > nextFish) {         // something rises, far out: one ring
+        poke(W * (0.12 + Math.random() * 0.76), hz + D * (0.1 + Math.random() * 0.3), 0.07);
+        nextFish = now + 20000 + Math.random() * 20000;
+      }
+      updateDeep(now);
+      upload();
+      draw(now);
+      // Hold 60 fps: if frames run long, render fewer pixels.
+      frames++; if (dt > 24) slow++;
+      if (frames >= 90) {
+        if (slow > 30 && q > 0.55) { q *= 0.8; measure(); }
+        frames = 0; slow = 0;
+      }
+      if (!awake && now > stillUntil && energy < 50) { running = false; draw(now); return; }
       raf = requestAnimationFrame(frame);
     }
-
     function start() {
       if (running) return;
-      running = true;
-      damping = DAMP;
-      t0 = performance.now();
-      scheduleCross(t0);
-      nextCross = t0 + 8000;          // one guaranteed sighting for the impatient
-      render(t0);                     // paint once now: rAF never fires in a
-                                      // background tab, and a blank canvas
-                                      // would show through as nothing at all
+      running = true; last = performance.now();
       raf = requestAnimationFrame(frame);
     }
 
-    function stop() {
-      running = false;
-      if (raf) cancelAnimationFrame(raf);
-      raf = 0;
-    }
-
-    /* --- input ----------------------------------------------------------- */
-
-    var lastX = null;
-    function onPointer(e) {
-      if (!running) return;
-      var wr = water.getBoundingClientRect();
-      if (e.clientY < wr.top || e.clientY > wr.bottom) { lastX = null; return; }
-      var x = e.clientX - wr.left;
-      if (lastX !== null) {
-        var dxv = Math.abs(x - lastX);
-        impulse(x, -Math.min(0.9, dxv * 0.035), 22);
+    /* -------------------------------------------------------------- input */
+    var lastP = {};
+    function onMove(e) {
+      if (!awake || REDUCED) return;
+      var id = e.pointerId, p = lastP[id];
+      var x = e.clientX, y = e.clientY;
+      if (p) {
+        var dx = x - p[0], dy = y - p[1], dist = Math.sqrt(dx * dx + dy * dy);
+        var steps = Math.min(30, Math.ceil(dist / 5));
+        var amt = Math.min(0.09, 0.006 + dist * 0.002) / Math.max(1, steps * 0.5);
+        for (var s = 1; s <= steps; s++) poke(p[0] + dx * s / steps, p[1] + dy * s / steps, amt);
       }
-      lastX = x;
+      lastP[id] = [x, y];
+      start();
     }
+    function onDown(e) {
+      if (!awake || REDUCED) return;
+      poke(e.clientX, e.clientY, 0.09); lastP[e.pointerId] = [e.clientX, e.clientY]; start();
+    }
+    function onUp(e) { delete lastP[e.pointerId]; }
 
-    /* --- state ----------------------------------------------------------- */
-
-    function setAwake(on, withDrop) {
-      body.classList.toggle('is-awake', on);
+    /* -------------------------------------------------------------- state */
+    function setAwake(on, user) {
+      awake = on;
       btn.textContent = on ? 'Still' : 'Wake';
       btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-      try { localStorage.setItem(KEY, on ? '1' : '0'); } catch (err) { /* private mode */ }
-
+      try { localStorage.setItem(KEY, on ? '1' : '0'); } catch (e) {}
       if (on) {
+        ambT = 1; damp = 0.988;
+        if (cur.phase === 'hold') cur.t0 = performance.now();
         start();
-        // A single drop falls from the mark and blooms in its own reflection.
-        if (withDrop) setTimeout(function () { impulse(W / 2, 1.6, 30); }, 90);
-      } else if (withDrop) {
-        // Watch the water be stilled, then hand back to the CSS mirror.
-        damping = 0.9;
-        setTimeout(stop, 1500);
       } else {
-        stop();
+        // Still the water; whatever musing is near the surface stays there.
+        ambT = 0; damp = 0.9; stillUntil = performance.now() + 2200;
+        if (cur.phase === 'wait' && pool.length) { show(pool[mi]); }
+        if (cur.text) { cur.phase = 'rise'; cur.t0 = performance.now() - RISE * (1 - cur.depth); }
+        start();
       }
     }
 
-    /* --- wiring ---------------------------------------------------------- */
-
+    /* ------------------------------------------------------------- wiring */
     measure();
+    root.classList.add('gl');
 
-    var stored = null;
-    try { stored = localStorage.getItem(KEY); } catch (err) { /* private mode */ }
-    var initial = REDUCED ? false : stored !== '0';
+    var lake = {
+      onPool: function () {
+        if (REDUCED) { show(pool[mi]); cur.phase = 'hold'; cur.depth = 0; draw(t0 + 4000); }
+      }
+    };
 
-    btn.addEventListener('click', function () {
-      setAwake(!body.classList.contains('is-awake'), true);
+    links.forEach(function (a, i) {
+      function kick() { if (REDUCED) { lampK = lampT.slice(); draw(t0 + 4000); } else start(); }
+      function on() { lampT[i] = 2.2; kick(); }
+      function off() { lampT[i] = 1; kick(); }
+      a.addEventListener('pointerenter', on); a.addEventListener('pointerleave', off);
+      a.addEventListener('focus', on); a.addEventListener('blur', off);
     });
-
-    window.addEventListener('pointermove', onPointer, { passive: true });
 
     var rt = 0;
-    window.addEventListener('resize', function () {
+    addEventListener('resize', function () {
       clearTimeout(rt);
-      rt = setTimeout(measure, 160);
+      rt = setTimeout(function () { measure(); if (!running) draw(REDUCED ? t0 + 4000 : performance.now()); }, 150);
     });
 
+    if (REDUCED) {
+      // Still water: one frame, one musing, nothing moves.
+      amb = ambT = 0.45; lampK = lampT.slice();
+      show(pool[mi]); cur.phase = 'hold'; cur.depth = 0;
+      draw(t0 + 4000);
+      return;
+    }
+
+    btn.hidden = false;
+    btn.addEventListener('click', function () { setAwake(!awake, true); });
+    addEventListener('pointermove', onMove, { passive: true });
+    addEventListener('pointerdown', onDown, { passive: true });
+    addEventListener('pointerup', onUp, { passive: true });
+    addEventListener('pointercancel', onUp, { passive: true });
     document.addEventListener('visibilitychange', function () {
-      if (document.hidden) stop();
-      else if (body.classList.contains('is-awake')) start();
+      if (document.hidden) { running = false; cancelAnimationFrame(raf); }
+      else start();
     });
 
-    setAwake(initial, false);
+    var stored = null;
+    try { stored = localStorage.getItem(KEY); } catch (e) {}
+    cur.t0 = performance.now();
+    nextFish = performance.now() + 8000;
+    nextGust = performance.now() + 3500;
+    // The one orchestrated moment: a single drop falls in front of the mark.
+    setTimeout(function () { poke(W / 2, hz + Math.min(D * 0.18, fs * 0.55), 0.11); }, 500);
+    setAwake(stored !== '0', false);
   })();
   </script>
 </body>
